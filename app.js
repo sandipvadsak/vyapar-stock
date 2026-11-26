@@ -369,6 +369,7 @@ function partyForm(p = {}) {
 let ITEM_SHOW = 'active';   // active | inactive | all
 let ITEM_SEL = new Set();   // ticked items (for doing one thing to many items)
 let ITEM_SORT = 'name_asc';   // name_asc | name_desc | stock_asc | stock_desc
+let ITEM_Q = '';              // search text, kept when the screen is redrawn after a save
 let ITEM_BAR = null;         // redraws the tick counter and the buttons that act on the ticked items
 // what the ticked items can have done to them on this tab: Active -> mark inactive, Inactive -> delete
 const bulkMode = () => (ITEM_SHOW === 'active' && can('manage_items') ? 'off' : ITEM_SHOW === 'inactive' && HAS_ITEMDEL ? 'del' : '');
@@ -379,7 +380,7 @@ VIEWS.items = async () => {
   if (!list.find((i) => i.id === SEL.item)) SEL.item = list[0]?.id ?? null;
   const mode = bulkMode(), ids = new Set(list.map((i) => i.id));
   ITEM_SEL = new Set([...ITEM_SEL].filter((id) => mode && ids.has(id)));
-  $('#view').innerHTML = `<div class="split"><div class="panel list"><div class="hd"><input class="search" id="isearch" placeholder="Search item or code">${
+  $('#view').innerHTML = `<div class="split"><div class="panel list"><div class="hd"><input class="search" id="isearch" placeholder="Search item or code" value="${esc(ITEM_Q)}">${
     can('manage_items') ? '<button class="btn pri sm" data-item-new="1">+ ADD ITEM</button>' : ''}</div>
     <div class="seg">${[['active', `Active (${nA})`], ['inactive', `Inactive (${nI})`], ['all', `All (${ITEMS.length})`]].map(([k, v]) => `<button type="button" class="${ITEM_SHOW === k ? 'on' : ''}" data-itemshow="${k}">${v}</button>`).join('')}</div>
     ${mode ? `<div class="selbar"><label class="c"><input type="checkbox" id="iall"> <span id="icount">Select all</span></label>
@@ -407,11 +408,15 @@ VIEWS.items = async () => {
     }
   };
   ITEM_BAR = mode ? bar : null;
-  const draw = () => {
-    const s = $('#isearch').value.toLowerCase();
+  const draw = (typed) => {
+    ITEM_Q = $('#isearch').value; const s = ITEM_Q.trim().toLowerCase();
     hit = list.filter((i) => i.name.toLowerCase().includes(s) || (i.code || '').toLowerCase().includes(s));
     const [by, dir] = ITEM_SORT.split('_'), sign = dir === 'desc' ? -1 : 1;
     hit.sort((a, b) => (by === 'stock' ? (Number(a.stock) - Number(b.stock)) * sign || a.name.localeCompare(b.name) : a.name.localeCompare(b.name) * sign));
+    // the right side always shows an item of the list: the top result while typing, else the clicked one
+    const was = SEL.item;
+    if (hit.length && ((typed && s) || !hit.some((i) => i.id === SEL.item))) SEL.item = hit[0].id;
+    const moved = SEL.item !== was;
     $('#sname').textContent = 'ITEM' + (by === 'name' ? (dir === 'asc' ? '  A → Z ▲' : '  Z → A ▼') : '');
     $('#sstock').textContent = 'STOCK' + (by === 'stock' ? (dir === 'asc' ? '  low → high ▲' : '  high → low ▼') : '  ⇅');
     $('#sname').classList.toggle('on', by === 'name'); $('#sstock').classList.toggle('on', by === 'stock');
@@ -420,8 +425,10 @@ VIEWS.items = async () => {
       return `<div class="row ${i.id === SEL.item ? 'on' : ''} ${i.active ? '' : 'off'}" data-item="${i.id}">${mode ? `<input type="checkbox" class="isel" data-sel="${i.id}" ${ITEM_SEL.has(i.id) ? 'checked' : ''}>` : ''}<span class="n">${esc(i.name)}${i.active ? '' : ' <em>Inactive</em>'}</span><span class="${low ? 'bad' : 'good'}">${i.is_service ? '' : qty(i.stock)}</span></div>`;
     }).join('') || '<div class="empty">No item found</div>';
     bar();
+    return moved;
   };
-  $('#isearch').oninput = draw; draw();
+  $('#isearch').oninput = () => { if (draw(true)) { $('#irows').scrollTop = 0; itemDetail().catch((err) => toast(err.message)); } };
+  draw();
   $('#sname').onclick = () => { ITEM_SORT = ITEM_SORT === 'name_asc' ? 'name_desc' : 'name_asc'; draw(); $('#irows').scrollTop = 0; };
   $('#sstock').onclick = () => { ITEM_SORT = ITEM_SORT === 'stock_asc' ? 'stock_desc' : 'stock_asc'; draw(); $('#irows').scrollTop = 0; };
   if (canEditItem) $('#irows').ondblclick = (e) => { const row = e.target.closest('[data-item]'); if (!row || e.target.closest('.isel,.redit')) return; const it = ITEMS.find((x) => x.id === Number(row.dataset.item)); if (it) itemForm(it); };
