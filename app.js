@@ -536,13 +536,14 @@ function adjustForm(id, a = null) {
 }
 
 // ---------- transactions ----------
-let FILTER = { type: '', period: 'month', from: '', to: '', party: '', status: '', account: '', q: '' };
-const PERIODS = [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['lastmonth', 'Last month'], ['quarter', 'This quarter'],
+let FILTER = { type: '', period: '', from: '', to: '', party: '', status: '', account: '', q: '' };
+const PERIODS = [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['month2', 'This + next month'], ['lastmonth', 'Last month'], ['quarter', 'This quarter'],
   ['year', 'This year'], ['lastyear', 'Last year'], ['all', 'All time'], ['custom', 'Custom dates']];
 function periodDates(p) {
   const iso = (d) => d.toLocaleDateString('en-CA'), n = new Date(), y = n.getFullYear(), m = n.getMonth();
   if (p === 'today') return [iso(n), iso(n)];
   if (p === 'week') { const d = new Date(n); d.setDate(n.getDate() - ((n.getDay() + 6) % 7)); const e = new Date(d); e.setDate(d.getDate() + 6); return [iso(d), iso(e)]; }
+  if (p === 'month2') return [iso(new Date(y, m, 1)), iso(new Date(y, m + 2, 0))];   // FBA appointments are dated in the next month
   if (p === 'lastmonth') return [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))];
   if (p === 'quarter') return [iso(new Date(y, Math.floor(m / 3) * 3, 1)), iso(new Date(y, Math.floor(m / 3) * 3 + 3, 0))];
   if (p === 'year') return [iso(new Date(y, 0, 1)), iso(new Date(y, 11, 31))];
@@ -553,7 +554,8 @@ function periodDates(p) {
 // One list screen, used for "all entries" and for the Sale / Purchase / Credit Note menu tabs.
 async function entriesView(fixed, title) {
   $('#title').textContent = title;
-  if (FILTER.period !== 'custom' || !FILTER.from) [FILTER.from, FILTER.to] = periodDates(FILTER.period);
+  const per = FILTER.period || (fixed === 'sale' ? 'month2' : 'month');   // Sale tab opens on two months until a period is picked
+  if (per !== 'custom' || !FILTER.from) [FILTER.from, FILTER.to] = periodDates(per);
   const type = fixed || FILTER.type;
   const fetched = await all('v_transactions', (q) => {
     q = q.gte('date', FILTER.from).lte('date', FILTER.to).order('date', { ascending: false }).order('id', { ascending: false });
@@ -566,9 +568,9 @@ async function entriesView(fixed, title) {
   const addBtn = fixed && can('entries') ? `<button class="btn sm ${fixed === 'purchase' ? 'buy' : fixed === 'sale_return' ? 'gold' : 'pri'}" data-new="${fixed}">+ ADD ${title.toUpperCase()}</button>` : '';
   $('#view').innerHTML = `<div class="panel"><div class="hd"><h2 id="ecount"></h2>${addBtn}</div>
     <div class="fbar">
-      <label class="f">Period<select id="fp">${PERIODS.map(([k, v]) => `<option value="${k}" ${FILTER.period === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label class="f">From<input type="date" id="ff" value="${FILTER.period === 'all' ? '' : FILTER.from}"></label>
-      <label class="f">To<input type="date" id="fto" value="${FILTER.period === 'all' ? '' : FILTER.to}"></label>
+      <label class="f">Period<select id="fp">${PERIODS.map(([k, v]) => `<option value="${k}" ${per === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="f">From<input type="date" id="ff" value="${per === 'all' ? '' : FILTER.from}"></label>
+      <label class="f">To<input type="date" id="fto" value="${per === 'all' ? '' : FILTER.to}"></label>
       ${fixed ? '' : `<label class="f">Type<select id="ft"><option value="">All types</option>${Object.entries(TYPE).map(([k, v]) => `<option value="${k}" ${FILTER.type === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`}
       <label class="f">Party<select id="fparty"><option value="">All parties</option><option value="cash" ${FILTER.party === 'cash' ? 'selected' : ''}>Cash (no party)</option>${
         PARTIES.map((p) => `<option value="${p.id}" ${String(p.id) === FILTER.party ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
@@ -613,7 +615,7 @@ async function entriesView(fixed, title) {
   if ($('#fa')) $('#fa').onchange = () => { FILTER.account = $('#fa').value; draw(); };
   $('#eacct').onclick = (e) => { const b = e.target.closest('[data-acct]'); if (!b) return; FILTER.account = b.dataset.acct; if ($('#fa')) $('#fa').value = FILTER.account; draw(); };
   $('#fq').oninput = () => { FILTER.q = $('#fq').value; draw(); };
-  $('#fclear').onclick = () => { FILTER = { type: '', period: 'month', from: '', to: '', party: '', status: '', account: '', q: '' }; route(); };
+  $('#fclear').onclick = () => { FILTER = { type: '', period: '', from: '', to: '', party: '', status: '', account: '', q: '' }; route(); };
   $('#fcsv').onclick = () => csv(fixed || 'transactions', ['Date', 'Type', 'Party', 'Account', 'Payment type', 'Total', 'Paid', 'Balance', 'Status'],
     rows.map((t) => [fdate(t.date), TYPE[t.type], t.party || 'Cash', t.account || '', t.payment_type, t.total, t.paid, t.balance, payStatus(t)]));
 }
