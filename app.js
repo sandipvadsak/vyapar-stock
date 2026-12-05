@@ -929,6 +929,13 @@ function userForm(id) {
 }
 
 // ---------- clicks ----------
+// Number box par mouse wheel se number kabhi na badle (har jagah, naye box bhi).
+// Box se focus hata dete he, page ka scroll chalta rehta he.
+document.addEventListener('wheel', (e) => {
+  const el = document.activeElement;
+  if (el && el.tagName === 'INPUT' && el.type === 'number' && e.target === el) el.blur();
+}, { passive: true, capture: true });
+
 document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-new],[data-more],[data-txn],[data-party],[data-item],[data-party-new],[data-party-edit],[data-item-new],[data-item-edit],[data-adjust],[data-adj-del],[data-txn-del],[data-rep],[data-user],[data-toggle],[data-restore],[data-purge],[data-low],[data-go],[data-goitem],[data-itemshow],[data-item-toggle],[data-txn-edit],[data-adj-edit],[data-item-del],[data-wa]');
   if (!el || !ME) return;
