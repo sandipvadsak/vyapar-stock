@@ -116,7 +116,7 @@ $('#loginForm').onsubmit = async (e) => {
   if (!res.data.session) { $('#lmsg').textContent = 'Account created. Open the link sent to your email, then come back here and sign in.'; return; }
   boot();
 };
-$('#logout').onclick = async () => { await sb.auth.signOut(); ME = null; showLogin(); };
+$('#logout').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); ME = null; showLogin(); };
 
 async function boot() {
   const { data: { session } } = await sb.auth.getSession();
@@ -124,7 +124,7 @@ async function boot() {
   try {
     ME = await rpc('me');
     if (!ME) return showLogin('Account not ready. Try again in a moment.');
-    if (!ME.active) { await sb.auth.signOut(); return showLogin('Your account is waiting for the owner to switch it on.'); }
+    if (!ME.active) { await sb.auth.signOut({ scope: 'local' }); return showLogin('Your account is waiting for the owner to switch it on.'); }
     await loadMaster();
   } catch (err) { return showLogin(err.message); }
   $('#login').classList.add('hide'); $('#app').classList.remove('hide');
