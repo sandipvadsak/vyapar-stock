@@ -137,7 +137,7 @@ async function boot() {
   $('#menu').innerHTML = menu.map(([k, v, ic]) => `<a href="#${k}" data-k="${k}"><i>${ic}</i>${v}</a>`).join('');
   route();
 }
-window.onhashchange = () => ME && route();
+window.onhashchange = () => ME && (Date.now() - LOADED_AT > 60000 && !$('#dlg').open ? refresh() : route());
 
 const VIEWS = {};
 let SEL = { party: null, item: null }, ADJ = new Map(), DET_SEQ = 0;
@@ -154,7 +154,20 @@ async function route() {
   $('#view').innerHTML = '<div class="empty">Loading…</div>';
   try { await VIEWS[view](); } catch (err) { $('#view').innerHTML = `<div class="empty bad">${esc(err.message)}</div>`; }
 }
-const refresh = async () => { await loadMaster(); await route(); };
+const refresh = async () => { await loadMaster(); LOADED_AT = Date.now(); await route(); };
+// Stock and balances also change from outside this tab (6 PM FBA job, another PC, the phone).
+// So when the user comes back to the tab or changes the page, load fresh numbers if ours are over a minute old.
+let LOADED_AT = Date.now(), FRESHENING = false;
+async function freshen() {
+  if (!ME || FRESHENING || Date.now() - LOADED_AT < 60000 || document.hidden || $('#dlg').open) return;
+  const el = document.activeElement;
+  if (el && ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return;   // do not disturb typing
+  FRESHENING = true;
+  try { await refresh(); } catch (e) { /* offline: keep what we have */ } finally { FRESHENING = false; }
+}
+document.addEventListener('visibilitychange', freshen);
+window.addEventListener('focus', freshen);
+setInterval(freshen, 120000);
 $('#refreshBtn').onclick = async () => { try { await refresh(); toast('Refreshed'); } catch (err) { toast(err.message); } };
 
 // ---------- shared pieces ----------
