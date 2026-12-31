@@ -379,7 +379,7 @@ function partyForm(p = {}) {
 }
 
 // ---------- items ----------
-let ITEM_SHOW = 'active';   // active | inactive | all
+let ITEM_SHOW = 'active';   // active | inactive
 let ITEM_SEL = new Set();   // ticked items (for doing one thing to many items)
 let ITEM_SORT = 'name_asc';   // name_asc | name_desc | stock_asc | stock_desc
 let ITEM_Q = '';              // search text, kept when the screen is redrawn after a save
@@ -389,13 +389,13 @@ const bulkMode = () => (ITEM_SHOW === 'active' && can('manage_items') ? 'off' : 
 VIEWS.items = async () => {
   $('#title').textContent = 'Items';
   const nA = ITEMS.filter((i) => i.active).length, nI = ITEMS.length - nA;
-  const list = ITEMS.filter((i) => ITEM_SHOW === 'all' || i.active === (ITEM_SHOW === 'active'));
+  const list = ITEMS.filter((i) => i.active === (ITEM_SHOW === 'active'));
   if (!list.find((i) => i.id === SEL.item)) SEL.item = list[0]?.id ?? null;
   const mode = bulkMode(), ids = new Set(list.map((i) => i.id));
   ITEM_SEL = new Set([...ITEM_SEL].filter((id) => mode && ids.has(id)));
   $('#view').innerHTML = `<div class="split"><div class="panel list"><div class="hd"><input class="search" id="isearch" placeholder="Search item or code" value="${esc(ITEM_Q)}">${
     can('manage_items') ? '<button class="btn pri sm" data-item-new="1">+ ADD ITEM</button>' : ''}</div>
-    <div class="seg">${[['active', `Active (${nA})`], ['inactive', `Inactive (${nI})`], ['all', `All (${ITEMS.length})`]].map(([k, v]) => `<button type="button" class="${ITEM_SHOW === k ? 'on' : ''}" data-itemshow="${k}">${v}</button>`).join('')}</div>
+    <div class="seg">${[['active', `Active (${nA})`], ['inactive', `Inactive (${nI})`]].map(([k, v]) => `<button type="button" class="${ITEM_SHOW === k ? 'on' : ''}" data-itemshow="${k}">${v}</button>`).join('')}</div>
     ${mode ? `<div class="selbar"><label class="c"><input type="checkbox" id="iall"> <span id="icount">Select all</span></label>
       <button class="btn sm ${mode === 'del' ? 'danger' : 'lite'}" id="ibulk" disabled>${mode === 'del' ? 'DELETE SELECTED' : 'MARK INACTIVE'}</button></div>` : ''}
     <div class="lhead"><button type="button" id="sname" title="Sort by name"></button><button type="button" id="sstock" title="Sort by stock"></button></div>
@@ -977,7 +977,6 @@ document.addEventListener('click', async (e) => {
       if (await ask(i.active ? 'Mark this item inactive?' : 'Mark this item active?', i.active ? `"${i.name}" will be hidden from bills and from the Active list. Its old entries and stock stay as they are.` : `"${i.name}" will show in bills and in the Active list again.`, i.active ? 'YES, MARK INACTIVE' : 'YES, MARK ACTIVE')) {
         await rpc('save_item', { p: { id: i.id, name: i.name, code: i.code, category_id: i.category_id, unit: i.unit, hsn: i.hsn, tax_rate: i.tax_rate, min_stock: i.min_stock,
           location: i.location, description: i.description, sale_price: i.sale_price, purchase_price: i.purchase_price, mrp: i.mrp, active: !i.active } });
-        if (ITEM_SHOW === 'all') SEL.item = i.id;
         await refresh(); toast(i.active ? 'Marked inactive' : 'Marked active');
       }
     }
