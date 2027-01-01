@@ -607,8 +607,8 @@ async function entriesView(fixed, title) {
     const sum = (t, f = 'total') => rows.filter((r) => !t || r.type === t).reduce((s, r) => s + (r[f] || 0), 0);
     const tiles = [];
     if (fixed && amounts) {
-      tiles.push(['🧾', `${title} total`, money(sum(fixed)), 'purple'], ['💵', fixed === 'purchase' ? 'Paid' : fixed === 'sale_return' ? 'Paid back' : 'Received', money(sum(fixed, 'paid')), 'green']);
-      const others = rows.filter((r) => r.type === fixed && !isOwn({ name: r.party }));
+      const others = rows.filter((r) => r.type === fixed && !isOwn({ name: r.party }));   // our own firm's bills are not money owed or received
+      tiles.push(['🧾', `${title} total`, money(sum(fixed)), 'purple'], ['💵', fixed === 'purchase' ? 'Paid' : fixed === 'sale_return' ? 'Paid back' : 'Received', money(others.reduce((s, r) => s + (r.paid || 0), 0)), 'green']);
       if (others.length || !rows.length) tiles.push(['⏳', 'Unpaid balance', money(others.reduce((s, r) => s + (r.balance || 0), 0)), 'gold']);
     } else if (!fixed) {
       if (can('sale_price')) tiles.push(['🧾', 'Sale', money(sum('sale')), 'purple'], ['↩️', 'Credit notes', money(sum('sale_return')), 'gold']);
