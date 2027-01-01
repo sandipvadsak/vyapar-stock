@@ -550,6 +550,8 @@ function adjustForm(id, a = null) {
 
 // ---------- transactions ----------
 let FILTER = { type: '', period: '', from: '', to: '', party: '', status: '', account: '', q: '' };
+// the chosen filters live in this tab's session, so a reload (or the auto refresh) keeps the month that was picked
+try { const f = JSON.parse(sessionStorage.getItem('vs_filter') || 'null'); if (f && typeof f === 'object') for (const k of Object.keys(FILTER)) if (typeof f[k] === 'string') FILTER[k] = f[k]; } catch (e) { /* no saved filter */ }
 const PERIODS = [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['month2', 'This + next month'], ['lastmonth', 'Last month'], ['quarter', 'This quarter'],
   ['year', 'This year'], ['lastyear', 'Last year'], ['all', 'All time'], ['custom', 'Custom dates']];
 function periodDates(p) {
@@ -594,6 +596,7 @@ async function entriesView(fixed, title) {
     </div><div id="etiles"></div><div id="eacct"></div><div id="etable"></div></div>`;
   let rows = [];
   const draw = () => {
+    try { sessionStorage.setItem('vs_filter', JSON.stringify(FILTER)); } catch (e) { /* private mode */ }
     const q = FILTER.q.trim().toLowerCase();
     const base = fetched.filter((t) => (!FILTER.status || payStatus(t) === FILTER.status)
       && (!q || [t.party || 'cash', t.description, t.total, t.payment_type, t.account].some((v) => String(v ?? '').toLowerCase().includes(q))));
