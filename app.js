@@ -144,6 +144,8 @@ let SEL = { party: null, item: null }, ADJ = new Map(), DET_SEQ = 0;
 async function route() {
   const k = (location.hash.slice(1) || 'home').split('/')[0];
   const view = VIEWS[k] ? k : 'home';
+  // filters are kept for a reload of the same page only; opening a page afresh starts from its default period (Sale = two months)
+  try { if (sessionStorage.getItem('vs_view') !== view) { FILTER = { type: '', period: '', from: '', to: '', party: '', status: '', account: '', q: '' }; sessionStorage.removeItem('vs_filter'); } sessionStorage.setItem('vs_view', view); } catch (e) { /* private mode */ }
   document.querySelectorAll('#menu a').forEach((a) => a.classList.toggle('on', a.dataset.k === view));
   const acts = [];
   if (can('entries')) {
